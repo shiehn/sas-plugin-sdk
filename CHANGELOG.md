@@ -4,6 +4,21 @@ Versions below are SDK **contract** versions (`PLUGIN_SDK_VERSION`), which the
 npm package version now tracks 1:1 (they historically diverged; converged at
 2.49.0). This file starts at 2.46.0 — earlier history lives in git log.
 
+## Unreleased (proposed 3.25.0) — the FX copy says which effects landed on default settings
+
+S-647 (Steve: "Update the sdk"). Additive and optional; no new method, nothing
+to feature-gate beyond reading the field.
+
+- **`TrackFxCopyResult.externalDefaults?: string[]`**: the names of external
+  inserts `copyTrackFxFrom` DID copy (they count in `externalCopied`) that
+  landed with the plugin's default settings, because the host had no state of
+  the source's insert to carry. Absent means the host does not report it (the
+  Tracktion engine never does); `[]` means every copy carried its state. The
+  engine-core host fills it from its copy's `state: "none"` entries.
+- **`copyTrackFxBestEffort`** (panel-core): names those copies in its warning
+  toast ("Some FX copied with default settings"); with missing plugins too,
+  ONE warning names both. A host that leaves the field absent toasts as before.
+
 ## 3.24.0 — Song lyrics: the words belong to the arrangement
 
 For song-level lyrics (S-406 design, S-407, D-206): one host-owned lyric

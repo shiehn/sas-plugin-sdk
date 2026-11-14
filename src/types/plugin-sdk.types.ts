@@ -350,6 +350,15 @@ export interface TrackFxCopyResult {
   externalCopied: number;
   /** External plugin names that failed to load (missing from this machine). */
   externalMissing: string[];
+  /**
+   * External plugin names that WERE copied (they count in `externalCopied`)
+   * but landed with the plugin's default settings, because the host had no
+   * state of the source's insert to carry (e.g. an effect loaded and never
+   * saved). Optional and additive: absent means the host does not report it
+   * (the Tracktion engine never does), not "none landed on defaults"; an
+   * empty array means every copy carried its state. @since SDK 3.25.0
+   */
+  externalDefaults?: string[];
 }
 
 /**
@@ -1896,7 +1905,9 @@ export interface PluginHost {
    * crossfade/fade layers copy from the from/to scenes) — only the DEST is
    * ownership-asserted, mirroring `getTrackSound`. Partial success is normal:
    * missing third-party plugins land in `externalMissing` and everything else
-   * still copies. Feature-gate on `typeof host.copyTrackFxFrom === 'function'`.
+   * still copies; a copy that landed with the plugin's default settings is
+   * named in `externalDefaults` by hosts that know it (SDK 3.25.0).
+   * Feature-gate on `typeof host.copyTrackFxFrom === 'function'`.
    * @since SDK 2.41.0
    */
   copyTrackFxFrom?(destTrackId: string, sourceTrackDbId: string): Promise<TrackFxCopyResult>;

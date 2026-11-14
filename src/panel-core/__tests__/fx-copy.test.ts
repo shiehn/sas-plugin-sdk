@@ -2,7 +2,8 @@
  * copyTrackFxBestEffort — the shared best-effort FX-chain copy used by the
  * cross-panel port path (handlePortTrack) and transition layer creation.
  * Contract under test: dest + source forwarded verbatim; silent success when
- * everything copies; a warning toast NAMES the missing third-party plugins;
+ * everything copies; a warning toast NAMES the missing third-party plugins,
+ * and the copies that landed with default settings (`externalDefaults`, 3.25.0);
  * hosts without the method (pre-2.41) no-op; a throwing host is swallowed —
  * the newborn track must never be rolled back over FX.
  */
@@ -18,10 +19,11 @@ function makeHost(copyImpl: jest.Mock): { host: FxHost; toast: jest.Mock } {
   return { host, toast };
 }
 
-const okResult = (missing: string[] = []): TrackFxCopyResult => ({
+const okResult = (missing: string[] = [], defaults?: string[]): TrackFxCopyResult => ({
   builtIn: [],
   externalCopied: 2,
   externalMissing: missing,
+  ...(defaults !== undefined ? { externalDefaults: defaults } : {}),
 });
 
 describe('copyTrackFxBestEffort', () => {
@@ -47,6 +49,42 @@ describe('copyTrackFxBestEffort', () => {
       'Some FX not copied',
       'Missing plugin(s): Diva, Serum',
     );
+  });
+
+  it('warns with the names of copies that landed on default settings (3.25.0)', async () => {
+    const copy = jest.fn().mockResolvedValue(okResult([], ['ValhallaRoom']));
+    const { host, toast } = makeHost(copy);
+
+    await copyTrackFxBestEffort(host, 't1', 's1');
+
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith(
+      'warning',
+      'Some FX copied with default settings',
+      'Their settings could not be carried over: ValhallaRoom',
+    );
+  });
+
+  it('names missing plugins and default-settings copies in ONE warning', async () => {
+    const copy = jest.fn().mockResolvedValue(okResult(['Diva'], ['ValhallaRoom', 'Echo']));
+    const { host, toast } = makeHost(copy);
+
+    await copyTrackFxBestEffort(host, 't1', 's1');
+
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith(
+      'warning',
+      'Some FX not copied',
+      'Missing plugin(s): Diva. Copied with default settings: ValhallaRoom, Echo',
+    );
+  });
+
+  it('stays silent when the host reports no defaults (an empty array, or the field absent)', async () => {
+    for (const r of [okResult([], []), okResult()]) {
+      const { host, toast } = makeHost(jest.fn().mockResolvedValue(r));
+      await copyTrackFxBestEffort(host, 't1', 's1');
+      expect(toast).not.toHaveBeenCalled();
+    }
   });
 
   it('no-ops on a host without copyTrackFxFrom (pre-2.41)', async () => {
