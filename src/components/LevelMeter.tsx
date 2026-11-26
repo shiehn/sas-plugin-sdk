@@ -16,6 +16,13 @@
  * peak) and draws. The only production consumer is the per-track strip
  * (`TrackMeterStrip`, via `compact`). `compact` shrinks the bar and drops the
  * numeric dB readout.
+ *
+ * S-926: a compact meter's box is the bar and nothing else, whatever the
+ * signal. The wrapper's height is fixed to the bar and the CLIP badge is
+ * drawn OVER the bar's right (red) end, out of flow, so a meter with no
+ * level, a level, or a latched clip takes exactly the same space. Before,
+ * the in-flow badge (9px text) grew a 5px meter to ~15px the first time a
+ * level clipped, and every strip stacked around it shifted.
  */
 
 import React from 'react';
@@ -33,6 +40,11 @@ const COLOR_PEAK = '#F7FFFB';         // held-peak marker (bright)
 // The positional gradient. Mostly green, orange in the upper-mid, red near the
 // top — the classic meter feel, while still visibly tri-color across the bar.
 const METER_GRADIENT = `linear-gradient(90deg, ${COLOR_GREEN} 0%, ${COLOR_GREEN} 45%, ${COLOR_ORANGE} 72%, ${COLOR_RED} 90%, ${COLOR_RED} 100%)`;
+
+// Bar heights (border-box, border included). A compact meter's wrapper is
+// pinned to COMPACT_BAR_PX so nothing that appears later can grow it.
+const COMPACT_BAR_PX = 5;
+const FULL_BAR_PX = 7;
 
 // Deterministic LED sections + the gutter width between them.
 const SEGMENTS = 22;
@@ -91,13 +103,16 @@ export const LevelMeter: React.FC<LevelMeterProps> = ({
         display: 'flex',
         alignItems: 'center',
         gap: compact ? 0 : 6,
+        // S-926: reserve the compact meter's space up front; the CLIP badge
+        // overlays (below) instead of growing the row.
+        ...(compact ? { position: 'relative' as const, height: COMPACT_BAR_PX } : {}),
       }}
     >
       <div
         style={{
           position: 'relative',
           flex: 1,
-          height: compact ? 5 : 7,
+          height: compact ? COMPACT_BAR_PX : FULL_BAR_PX,
           background: COLOR_TRACK_BG,
           border: `1px solid ${COLOR_TRACK_BORDER}`,
           borderRadius: 2,
@@ -178,7 +193,20 @@ export const LevelMeter: React.FC<LevelMeterProps> = ({
             color: '#0A0E14',
             borderRadius: 2,
             cursor: onClearClip ? 'pointer' : 'default',
-            marginLeft: compact ? 3 : 0,
+            // S-926: compact = overlaid on the bar's red end, out of flow, so
+            // the meter's box never changes size when a clip latches.
+            ...(compact
+              ? {
+                  position: 'absolute' as const,
+                  right: 0,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  padding: '0 4px',
+                  fontSize: 8,
+                  lineHeight: '9px',
+                  zIndex: 1,
+                }
+              : {}),
           }}
           title={onClearClip ? 'Clipped — click to clear' : 'Clipped'}
         >
