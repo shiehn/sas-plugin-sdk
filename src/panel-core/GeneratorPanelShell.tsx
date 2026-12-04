@@ -31,6 +31,7 @@ import type { GeneratorTrackState } from './track-state';
 import type { GeneratorPanelCore } from './useGeneratorPanelCore';
 import type { GeneratorPanelSlots, GroupRenderContext, PanelGroupExtension } from './adapter.types';
 import type { ResolvedTrackGroup } from './group-meta';
+import { noContractView } from './contract-gate';
 import { altGroupCandidates, type AltTrackMeta } from './alt-tracks';
 
 /** Scene-data suffix holding a group's UI state (`track:<groupId>:groupUi`). */
@@ -434,8 +435,10 @@ export function GeneratorPanelShell({ core, slots }: GeneratorPanelShellProps): 
     );
   }
 
-  // Scene selected but no contract generated yet.
-  if (!sceneContext?.hasContract) {
+  // Scene selected but no contract generated yet. With tracks already in the scene (an agent's tool, an older or
+  // converted project), the rows still render under a notice: only generating new ones waits for a contract (#585).
+  const contractView = noContractView(sceneContext?.hasContract, tracks.length);
+  if (contractView === 'placeholder') {
     return (
       <div
         data-testid={`no-contract-placeholder-${identity.familyKey}`}
@@ -520,6 +523,12 @@ export function GeneratorPanelShell({ core, slots }: GeneratorPanelShellProps): 
   // Phase 3: NORMAL — real tracks using SDK TrackRow
   return (
     <div data-testid={`${identity.familyKey}-section`} className="relative p-2 space-y-2">
+      {contractView === 'notice' && (
+        <div data-testid={`no-contract-notice-${identity.familyKey}`} className="text-xs text-sas-muted text-center py-1">
+          This scene has no contract: its tracks play, and new ones wait for a contract (in a new scene, or once these
+          tracks are gone).
+        </div>
+      )}
       {/* Blocking overlay while a linked-group broadcast applies a sound /
           instrument serially across every sibling (@since SDK 2.49.0). The
           per-part applies are engine round-trips with large state blobs, so
