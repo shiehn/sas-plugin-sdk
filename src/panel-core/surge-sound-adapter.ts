@@ -7,7 +7,7 @@
  * through the Tracktion ValueTree (get/setPluginState); third-party
  * instruments (u-he Diva, Serum, …) need their RAW VST3 state
  * (get/setRawPluginState), which the ValueTree wrapper does not faithfully
- * preserve. The instrument is the first non-utility plugin on the track.
+ * preserve. A core host identifies the instrument independently of chain order.
  * Matching only 'Surge' silently broke history for custom-instrument tracks
  * pre-split — hence the dual path.
  *
@@ -17,21 +17,35 @@
 import type { PluginHost, TrackSoundSnapshot } from '../types/plugin-sdk.types';
 import type { PanelSoundAdapter } from './adapter.types';
 
-/**
- * Resolve the track's instrument (first non-utility plugin) plus how its
- * state serializes (raw VST3 vs Tracktion ValueTree).
- */
-async function getInstrument(
-  host: PluginHost,
-  trackId: string,
-): Promise<{ index: number; isRaw: boolean } | null> {
+interface SynthInstrument {
+  index: number;
+  isRaw: boolean;
+  instrumentId?: string;
+}
+
+interface SynthSoundDescriptor {
+  state: string;
+  stateType?: 'raw' | 'valuetree';
+  instrumentId?: string;
+}
+
+async function getInstrument(host: PluginHost, trackId: string): Promise<SynthInstrument | null> {
   try {
     const plugins = await host.getTrackPlugins(trackId);
+    if (plugins.some((plugin) => plugin.role !== undefined)) {
+      const instruments = plugins.filter((plugin) => plugin.role === 'instrument');
+      const instrument = instruments[0];
+      if (instruments.length !== 1 || !instrument.instrumentId) return null;
+      return {
+        index: instrument.index,
+        isRaw: instrument.type !== 'Internal',
+        instrumentId: instrument.instrumentId,
+      };
+    }
     const instrument = plugins.find(
-      (p) => !p.name.includes('Volume') && !p.name.includes('Pan') && !p.name.includes('Level'),
+      (plugin) => !plugin.name.includes('Volume') && !plugin.name.includes('Pan') && !plugin.name.includes('Level'),
     );
-    if (!instrument) return null;
-    return { index: instrument.index, isRaw: !instrument.name.includes('Surge') };
+    return instrument ? { index: instrument.index, isRaw: !instrument.name.includes('Surge') } : null;
   } catch {
     return null;
   }
@@ -49,9 +63,12 @@ export function createSurgeSoundAdapter(
   overrides: SurgeSoundAdapterOverrides = {},
 ): PanelSoundAdapter {
   const applySound = async (trackId: string, descriptor: unknown): Promise<void> => {
-    const { state, stateType } = descriptor as { state: string; stateType?: 'raw' | 'valuetree' };
+    const { state, stateType, instrumentId } = descriptor as SynthSoundDescriptor;
     const inst = await getInstrument(host, trackId);
-    if (!inst) return;
+    if (!inst) throw new Error('The track has no identifiable instrument for this preset.');
+    if (instrumentId && instrumentId !== inst.instrumentId) {
+      throw new Error('This preset was recorded for a different instrument.');
+    }
     // Restore through the setter matching how the sound was captured. Absent
     // stateType ⇒ ValueTree (history recorded before the raw/ValueTree split).
     if (stateType === 'raw') await host.setRawPluginState(trackId, inst.index, state);
@@ -66,7 +83,13 @@ export function createSurgeSoundAdapter(
       const state = inst.isRaw
         ? await host.getRawPluginState(trackId, inst.index)
         : await host.getPluginState(trackId, inst.index);
-      return { descriptor: { state, stateType: inst.isRaw ? 'raw' : 'valuetree' } };
+      return {
+        descriptor: {
+          state,
+          stateType: inst.isRaw ? 'raw' : 'valuetree',
+          ...(inst.instrumentId ? { instrumentId: inst.instrumentId } : {}),
+        },
+      };
     },
     copySnapshot: async (trackId: string, snap: TrackSoundSnapshot) => {
       if (snap.kind !== 'preset') return 'default';

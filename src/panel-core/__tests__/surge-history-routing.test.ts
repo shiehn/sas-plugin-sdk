@@ -1,0 +1,59 @@
+import type { PluginHost, PluginSynthInfo } from '../../types/plugin-sdk.types';
+import { createSurgeSoundAdapter } from '../surge-sound-adapter';
+
+const trackId = 'lab-synth-track';
+const instrumentId = 'vst3:00112233445566778899aabbccddeeff';
+const otherInstrumentId = 'vst3:ffeeddccbbaa99887766554433221100';
+const state = 'bGFiLXN0YXRl';
+
+const effect: PluginSynthInfo = { index: 0, name: 'Lab Reverb', type: 'VST3', role: 'fx', enabled: true };
+const synth: PluginSynthInfo = { index: 1, name: 'Surge XT', type: 'VST3', role: 'instrument', instrumentId, enabled: true };
+
+function fixture(slots: PluginSynthInfo[]) {
+  const api = {
+    getTrackPlugins: jest.fn(async () => slots),
+    getRawPluginState: jest.fn(async () => state),
+    getPluginState: jest.fn(),
+    setRawPluginState: jest.fn(),
+    setPluginState: jest.fn(),
+  };
+  return { api, adapter: createSurgeSoundAdapter(api as unknown as PluginHost) };
+}
+
+it('captures raw state and stable identity from the identified instrument after an effect', async () => {
+  const { api, adapter } = fixture([effect, synth]);
+  const result = await adapter.captureSoundDescriptor(trackId);
+  expect(result).toEqual({ descriptor: { state, stateType: 'raw', instrumentId } });
+  expect(api.getRawPluginState).toHaveBeenCalledWith(trackId, 1);
+  expect(api.getPluginState).not.toHaveBeenCalled();
+  await adapter.applySound(trackId, result?.descriptor);
+  expect(api.setRawPluginState).toHaveBeenCalledWith(trackId, 1, state);
+  expect(api.setPluginState).not.toHaveBeenCalled();
+});
+
+it('uses the wrapped setter for a wrapped entry with the matching identity', async () => {
+  const { api, adapter } = fixture([effect, synth]);
+  await adapter.applySound(trackId, { state, instrumentId });
+  expect(api.setPluginState).toHaveBeenCalledWith(trackId, 1, state);
+  expect(api.setRawPluginState).not.toHaveBeenCalled();
+});
+
+it('refuses a state recorded for another instrument', async () => {
+  const { api, adapter } = fixture([synth]);
+  await expect(adapter.applySound(trackId, { state, stateType: 'raw', instrumentId: otherInstrumentId }))
+    .rejects.toThrow('recorded for a different instrument');
+  expect(api.setRawPluginState).not.toHaveBeenCalled();
+  expect(api.setPluginState).not.toHaveBeenCalled();
+});
+
+it.each([
+  [effect],
+  [effect, { ...synth, role: 'unknown' as const }],
+  [synth, { ...synth, index: 2, instrumentId: otherInstrumentId }],
+])('refuses a missing or ambiguous instrument for chain %j', async (...slots) => {
+  const { api, adapter } = fixture(slots);
+  await expect(adapter.applySound(trackId, { state, stateType: 'raw', instrumentId }))
+    .rejects.toThrow('no identifiable instrument');
+  expect(api.setRawPluginState).not.toHaveBeenCalled();
+  expect(api.setPluginState).not.toHaveBeenCalled();
+});

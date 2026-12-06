@@ -3195,6 +3195,10 @@ export interface PluginSynthInfo {
   name: string;
   type: string; // 'VST3' | 'AudioUnit' | 'Internal'
   enabled: boolean;
+  /** Slot role when the host can classify the chain. */
+  role?: 'instrument' | 'fx' | 'other' | 'unknown';
+  /** Stable host identity for a resolved instrument. */
+  instrumentId?: string;
 }
 
 // ============================================================================

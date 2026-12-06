@@ -1332,12 +1332,19 @@ export function useGeneratorPanelCore({
   const handleRestoreSound = useCallback(
     async (trackId: string, index: number): Promise<void> => {
       const entry = soundHistory.list(trackId).entries[index];
-      const moved = await soundHistory.restoreTo(trackId, index);
+      let moved: boolean;
+      try {
+        moved = await soundHistory.restoreTo(trackId, index);
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        host.showToast('error', 'Preset restore failed', message);
+        return;
+      }
       if (moved && entry) {
         await broadcastSoundFromTrack(trackId, entry.descriptor, entry.label);
       }
     },
-    [soundHistory, broadcastSoundFromTrack],
+    [soundHistory, broadcastSoundFromTrack, host],
   );
 
   // --- Sound import (drawer Import tab) -----------------------------------
