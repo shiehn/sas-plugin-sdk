@@ -120,6 +120,8 @@ export interface TrackDrawerProps {
   soundHistoryCursor?: number;
   /** Restore a sound by index; presence enables the History tab. */
   onRestoreSound?: (index: number) => void;
+  /** Let a synth preset be applied again even when its History row is selected. */
+  retryCurrentSound?: boolean;
   /** Toggle the favorite (⭐) flag on a history entry; omit to hide the star. */
   onToggleFavorite?: (index: number) => void;
 
@@ -189,6 +191,7 @@ export function TrackDrawer({
   soundHistory,
   soundHistoryCursor = -1,
   onRestoreSound,
+  retryCurrentSound = false,
   onToggleFavorite,
   onImportSound,
   onImportPick,
@@ -466,18 +469,19 @@ export function TrackDrawer({
                   <button
                     type="button"
                     data-testid="sdk-history-entry"
-                    disabled={isCurrent}
+                    aria-current={isCurrent ? true : undefined}
+                    disabled={isCurrent && !retryCurrentSound}
                     onClick={() => onRestoreSound?.(i)}
                     className={`flex-1 min-w-0 flex items-center justify-between px-2 py-1.5 rounded-sm border text-left text-xs transition-colors ${
                       isCurrent
-                        ? 'border-sas-accent bg-sas-accent/20 text-sas-accent cursor-default'
+                        ? `border-sas-accent bg-sas-accent/20 text-sas-accent${retryCurrentSound ? '' : ' cursor-default'}`
                         : 'border-sas-border bg-sas-panel-alt text-sas-muted hover:border-sas-accent hover:text-sas-accent'
                     }`}
-                    title={isCurrent ? 'Current sound' : `Restore: ${entry.label}`}
+                    title={isCurrent && !retryCurrentSound ? 'Current sound' : `Restore: ${entry.label}`}
                   >
                     <span className="truncate">{entry.label}</span>
                     <span className="text-[10px] text-sas-muted/60 flex-shrink-0 ml-2">
-                      {isCurrent ? '● current' : 'restore'}
+                      {isCurrent ? (retryCurrentSound ? '● current · restore again' : '● current') : 'restore'}
                     </span>
                   </button>
                   {onToggleFavorite && (

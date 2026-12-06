@@ -332,6 +332,7 @@ export function GeneratorPanelShell({ core, slots }: GeneratorPanelShellProps): 
             },
           }
         : {};
+      const history = soundHistory.list(id);
       const props: SDKTrackRowProps = {
         ...(drag ? { drag } : {}),
         track: { id, name: track.handle.name, role: track.role, dbId: track.handle.dbId },
@@ -369,8 +370,9 @@ export function GeneratorPanelShell({ core, slots }: GeneratorPanelShellProps): 
         accentColor: identity.accentColor,
         ...pickerProps,
         ...altTrackProps,
-        soundHistory: soundHistory.list(id).entries,
-        soundHistoryCursor: soundHistory.list(id).cursor,
+        soundHistory: history.entries,
+        soundHistoryCursor: history.cursor,
+        ...(adapter.sound.restoreHistorySound && history.entries.length > 0 ? { retryCurrentSound: true } : {}),
         onRestoreSound: (i: number) => {
           void handleRestoreSound(id, i);
         },

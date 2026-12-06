@@ -46,8 +46,8 @@ export interface UseSoundHistoryResult {
   record(trackId: string, descriptor: unknown, label: string): void;
   /** Re-apply the sound one step before the current one. Resolves true if it moved. */
   undo(trackId: string): Promise<boolean>;
-  /** Re-apply a specific entry by index. Resolves true if it applied. */
-  restoreTo(trackId: string, index: number): Promise<boolean>;
+  /** Re-apply an entry. Retry the selected entry only when explicitly enabled. */
+  restoreTo(trackId: string, index: number, retryCurrent?: boolean): Promise<boolean>;
   /** The ordered history + cursor for a track (safe empty default). */
   list(trackId: string): TrackSoundHistory;
   /** Whether there is an earlier sound to step back to. */
@@ -123,11 +123,13 @@ export function useSoundHistory(
   );
 
   const restoreTo = useCallback(
-    async (trackId: string, index: number): Promise<boolean> => {
+    async (trackId: string, index: number, retryCurrent = false): Promise<boolean> => {
       const h = dataRef.current[trackId];
-      if (!h || index < 0 || index >= h.entries.length || index === h.cursor) return false;
+      if (!h || index < 0 || index >= h.entries.length) return false;
+      const isCurrent = index === h.cursor;
+      if (isCurrent && !retryCurrent) return false;
       await applyRef.current(trackId, h.entries[index].descriptor);
-      commit(trackId, { entries: h.entries, cursor: index }, true);
+      if (!isCurrent) commit(trackId, { entries: h.entries, cursor: index }, true);
       return true;
     },
     [commit],

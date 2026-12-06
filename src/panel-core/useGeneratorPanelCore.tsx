@@ -1334,23 +1334,25 @@ export function useGeneratorPanelCore({
 
   // Restore wrapper (the shell's onRestoreSound): restoreTo + linked broadcast.
   // The entry is read BEFORE the cursor moves so the broadcast has its
-  // descriptor + label; a no-op restore (same index / OOB) never broadcasts.
+  // descriptor + label. A retry of the current sound only reapplies it locally.
   const handleRestoreSound = useCallback(
     async (trackId: string, index: number): Promise<void> => {
-      const entry = soundHistory.list(trackId).entries[index];
-      let moved: boolean;
+      const history = soundHistory.list(trackId);
+      const entry = history.entries[index];
+      const retryCurrent = !!adapter.sound.restoreHistorySound && history.cursor === index;
+      let applied: boolean;
       try {
-        moved = await soundHistory.restoreTo(trackId, index);
+        applied = await soundHistory.restoreTo(trackId, index, retryCurrent);
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error);
         host.showToast('error', 'Preset restore failed', message);
         return;
       }
-      if (moved && entry) {
+      if (applied && !retryCurrent && entry) {
         await broadcastSoundFromTrack(trackId, entry.descriptor, entry.label, restoreHistorySound);
       }
     },
-    [soundHistory, broadcastSoundFromTrack, host, restoreHistorySound],
+    [adapter.sound, soundHistory, broadcastSoundFromTrack, host, restoreHistorySound],
   );
 
   // --- Sound import (drawer Import tab) -----------------------------------

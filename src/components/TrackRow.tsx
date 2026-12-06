@@ -135,6 +135,7 @@ export interface SDKTrackRowProps {
   soundHistoryCursor?: number;
   /** Restore a sound from the History tab by index. */
   onRestoreSound?: (index: number) => void;
+  retryCurrentSound?: TrackDrawerProps['retryCurrentSound'];
   /** Toggle the favorite (⭐) flag on a history entry. */
   onToggleFavorite?: (index: number) => void;
   /** Open the drawer's sound-import picker; omit to hide the button. */
@@ -240,6 +241,7 @@ export function TrackRow({
   soundHistory,
   soundHistoryCursor,
   onRestoreSound,
+  retryCurrentSound,
   onToggleFavorite,
   onImportSound,
   importSoundLabel,
@@ -713,6 +715,7 @@ export function TrackRow({
             soundHistory={soundHistory}
             soundHistoryCursor={soundHistoryCursor}
             onRestoreSound={onRestoreSound}
+            retryCurrentSound={retryCurrentSound}
             onToggleFavorite={onToggleFavorite}
             onImportSound={onImportSound}
             importSoundLabel={importSoundLabel}

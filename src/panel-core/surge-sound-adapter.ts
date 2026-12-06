@@ -32,7 +32,7 @@ interface SynthSoundDescriptor {
 async function getInstrument(host: PluginHost, trackId: string): Promise<SynthInstrument | null> {
   try {
     const plugins = await host.getTrackPlugins(trackId);
-    if (plugins.some((plugin) => plugin.role !== undefined)) {
+    if (plugins.some((plugin) => plugin.role !== undefined || plugin.instrumentId !== undefined)) {
       const instruments = plugins.filter((plugin) => plugin.role === 'instrument');
       const instrument = instruments[0];
       if (instruments.length !== 1 || !instrument.instrumentId) return null;
@@ -105,14 +105,16 @@ export function createSurgeSoundAdapter(
     }
     const { state, stateType, instrumentId } = sound;
     const inst = await getInstrument(host, trackId);
-    if (!inst || (fromHistory && !inst.instrumentId)) {
+    if (!inst || (fromHistory && !inst.instrumentId && host.getProjectId?.()?.startsWith('core:'))) {
       throw new Error('The track has no identifiable instrument for this preset.');
     }
     if (instrumentId && instrumentId !== inst.instrumentId) {
       throw new Error('This preset was recorded for a different instrument.');
     }
-    if (fromHistory && !instrumentId
-      && (stateType === 'raw' || !matchesLegacyState(state, inst.instrumentId ?? ''))) {
+    // Verified Core rows supply identity. Older hosts use the historical row
+    // shape and still accept the descriptors they originally recorded.
+    if (fromHistory && inst.instrumentId && !instrumentId
+      && (stateType === 'raw' || !matchesLegacyState(state, inst.instrumentId))) {
       throw new Error('The saved preset does not identify a compatible instrument.');
     }
     // Restore through the setter matching how the sound was captured. Absent
