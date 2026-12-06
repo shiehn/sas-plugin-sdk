@@ -172,7 +172,11 @@ export function createSurgeSoundAdapter(
     },
     descriptorFromSnapshot: (snap: TrackSoundSnapshot) => {
       const preset = snap as Extract<TrackSoundSnapshot, { kind: 'preset' }>;
-      return { state: preset.state, stateType: preset.stateType };
+      return {
+        state: preset.state,
+        stateType: preset.stateType,
+        ...(preset.instrumentId ? { instrumentId: preset.instrumentId } : {}),
+      };
     },
     acceptedSnapshotKind: 'preset',
     historyMax: overrides.historyMax ?? 12,

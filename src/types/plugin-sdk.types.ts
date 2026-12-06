@@ -3146,6 +3146,8 @@ export type TrackSoundSnapshot =
       state: string;
       label: string;
       stateType?: SynthStateType;
+      /** Stable class identity provided by a core host for the saved state. */
+      instrumentId?: string;
       /**
        * Identity of the CUSTOM instrument the state belongs to (absent ⇒
        * default Surge XT). `pluginId` is the scan-catalog id (the picker's

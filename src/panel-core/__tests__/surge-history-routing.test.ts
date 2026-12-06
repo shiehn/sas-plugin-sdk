@@ -65,3 +65,13 @@ it('refuses untagged raw history without writing to a resolved instrument', asyn
   expect(api.setRawPluginState).not.toHaveBeenCalled();
   expect(api.setPluginState).not.toHaveBeenCalled();
 });
+
+it('preserves the snapshot identity on entries recorded by Import Preset', async () => {
+  const { api, adapter } = fixture([synth]);
+  const descriptor = adapter.descriptorFromSnapshot({
+    kind: 'preset', state, stateType: 'raw', label: 'Imported Lab Patch', instrumentId,
+  });
+  expect(descriptor).toEqual({ state, stateType: 'raw', instrumentId });
+  await adapter.restoreHistorySound?.(trackId, descriptor);
+  expect(api.setRawPluginState).toHaveBeenCalledWith(trackId, 1, state);
+});
