@@ -51,20 +51,37 @@ async function getInstrument(host: PluginHost, trackId: string): Promise<SynthIn
   }
 }
 
-/** Tracktion's wrapped XML stores the VST3 registry UID, derived from the four class-ID words. */
-function matchesLegacyVst3State(state: string, instrumentId: string): boolean {
-  const classId = /^vst3:([0-9a-f]{32})$/.exec(instrumentId)?.[1];
-  if (!classId || typeof DOMParser === 'undefined') return false;
-  let uid = 0;
-  for (let offset = 0; offset < classId.length; offset += 8) {
-    uid = Math.imul(uid, 31) + Number.parseInt(classId.slice(offset, offset + 8), 16);
-  }
+/** Match legacy wrapper metadata against the resolved class, independently of names and file paths. */
+function matchesLegacyState(state: string, instrumentId: string): boolean {
+  if (typeof DOMParser === 'undefined') return false;
+  const vst3Class = /^vst3:([0-9a-f]{32})$/.exec(instrumentId)?.[1];
+  const auClass = /^au:([0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{8})$/i.exec(instrumentId)?.[1];
+  if (!vst3Class && !auClass) return false;
   try {
     const plugin = new DOMParser().parseFromString(atob(state), 'application/xml').documentElement;
     const storedUid = plugin.getAttribute('uniqueId');
-    return plugin.tagName === 'PLUGIN' && plugin.getAttribute('type') === 'vst'
-      && !!plugin.getAttribute('state') && storedUid !== null && /^[0-9a-f]{1,8}$/i.test(storedUid)
-      && Number.parseInt(storedUid, 16) === (uid >>> 0);
+    if (plugin.tagName !== 'PLUGIN' || plugin.getAttribute('type') !== 'vst'
+      || !plugin.getAttribute('state') || storedUid === null || !/^[0-9a-f]{1,8}$/i.test(storedUid)) {
+      return false;
+    }
+    const filename = plugin.getAttribute('filename') ?? '';
+    const uid = Number.parseInt(storedUid, 16);
+    if (vst3Class) {
+      let registryUid = 0;
+      for (let offset = 0; offset < vst3Class.length; offset += 8) {
+        registryUid = Math.imul(registryUid, 31) + Number.parseInt(vst3Class.slice(offset, offset + 8), 16);
+      }
+      return !filename.startsWith('AudioUnit:') && uid === (registryUid >>> 0);
+    }
+    if (!auClass) return false;
+    const words = auClass.split('-').map(code => Number.parseInt(code, 16));
+    const codes = words.map(word => String.fromCharCode(
+      word >>> 24, (word >>> 16) & 255, (word >>> 8) & 255, word & 255,
+    ));
+    const separator = filename.indexOf('/');
+    const registryUid = words.reduce((combined, word) => combined ^ word, 0) >>> 0;
+    return filename.startsWith('AudioUnit:') && separator > 0
+      && filename.slice(separator + 1) === codes.join(',') && uid === registryUid;
   } catch {
     return false;
   }
@@ -95,7 +112,7 @@ export function createSurgeSoundAdapter(
       throw new Error('This preset was recorded for a different instrument.');
     }
     if (fromHistory && !instrumentId
-      && (stateType === 'raw' || !matchesLegacyVst3State(state, inst.instrumentId ?? ''))) {
+      && (stateType === 'raw' || !matchesLegacyState(state, inst.instrumentId ?? ''))) {
       throw new Error('The saved preset does not identify a compatible instrument.');
     }
     // Restore through the setter matching how the sound was captured. Absent
