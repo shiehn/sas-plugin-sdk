@@ -150,6 +150,8 @@ export interface PanelSoundAdapter {
    * Synth: `{state, stateType}` through set(Raw)PluginState's dual path.
    */
   applySound(trackId: string, descriptor: unknown): Promise<void>;
+  /** Restore a stored history entry with the family's compatibility checks. */
+  restoreHistorySound?(trackId: string, descriptor: unknown): Promise<void>;
   /**
    * Snapshot the track's current sound as a history descriptor, or null when
    * the track has no instrument. The CORE records it into soundHistory.

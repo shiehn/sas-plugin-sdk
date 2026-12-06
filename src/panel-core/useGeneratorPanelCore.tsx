@@ -312,7 +312,8 @@ export function useGeneratorPanelCore({
     },
     [host, activeSceneId],
   );
-  const soundHistory = useSoundHistory(adapter.sound.applySound, {
+  const restoreHistorySound = adapter.sound.restoreHistorySound ?? adapter.sound.applySound;
+  const soundHistory = useSoundHistory(restoreHistorySound, {
     max: adapter.sound.historyMax,
     onChange: persistSoundHistory,
   });
@@ -1159,7 +1160,12 @@ export function useGeneratorPanelCore({
   // identity, record. Serial; per-target try/catch (a frozen sibling with
   // missing plugins REFUSES via the host's freeze gate — warn + continue).
   const broadcastSoundFromTrack = useCallback(
-    async (sourceTrackId: string, descriptor: unknown, label: string): Promise<void> => {
+    async (
+      sourceTrackId: string,
+      descriptor: unknown,
+      label: string,
+      applySound = adapter.sound.applySound,
+    ): Promise<void> => {
       const targetsOf = adapter.sound.broadcastTargets;
       if (!targetsOf) return;
       const source = tracksRef.current.find((t) => t.handle.id === sourceTrackId);
@@ -1211,7 +1217,7 @@ export function useGeneratorPanelCore({
               /* history just won't include the pre-change sound */
             }
           }
-          await adapter.sound.applySound(target.engineId, descriptor);
+          await applySound(target.engineId, descriptor);
           try {
             await adapter.sound.persistDescriptor?.(target.engineId, descriptor, label);
           } catch {
@@ -1226,7 +1232,7 @@ export function useGeneratorPanelCore({
           ? (target) =>
               adapter.sound.awaitSoundApplied!(target.engineId, { timeoutMs: LINKED_APPLY_VERDICT_TIMEOUT_MS })
           : undefined,
-        reapplyTarget: (target) => adapter.sound.applySound(target.engineId, descriptor),
+        reapplyTarget: (target) => applySound(target.engineId, descriptor),
       });
       // Shuffle-cycle coherence: these siblings now HAVE this sound — exclude
       // it from their own future shuffles this session.
@@ -1341,10 +1347,10 @@ export function useGeneratorPanelCore({
         return;
       }
       if (moved && entry) {
-        await broadcastSoundFromTrack(trackId, entry.descriptor, entry.label);
+        await broadcastSoundFromTrack(trackId, entry.descriptor, entry.label, restoreHistorySound);
       }
     },
-    [soundHistory, broadcastSoundFromTrack, host],
+    [soundHistory, broadcastSoundFromTrack, host, restoreHistorySound],
   );
 
   // --- Sound import (drawer Import tab) -----------------------------------

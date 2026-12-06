@@ -26,14 +26,14 @@ it('captures raw state and stable identity from the identified instrument after 
   expect(result).toEqual({ descriptor: { state, stateType: 'raw', instrumentId } });
   expect(api.getRawPluginState).toHaveBeenCalledWith(trackId, 1);
   expect(api.getPluginState).not.toHaveBeenCalled();
-  await adapter.applySound(trackId, result?.descriptor);
+  await adapter.restoreHistorySound?.(trackId, result?.descriptor);
   expect(api.setRawPluginState).toHaveBeenCalledWith(trackId, 1, state);
   expect(api.setPluginState).not.toHaveBeenCalled();
 });
 
 it('uses the wrapped setter for a wrapped entry with the matching identity', async () => {
   const { api, adapter } = fixture([effect, synth]);
-  await adapter.applySound(trackId, { state, instrumentId });
+  await adapter.restoreHistorySound?.(trackId, { state, instrumentId });
   expect(api.setPluginState).toHaveBeenCalledWith(trackId, 1, state);
   expect(api.setRawPluginState).not.toHaveBeenCalled();
 });
@@ -54,6 +54,14 @@ it.each([
   const { api, adapter } = fixture(slots);
   await expect(adapter.applySound(trackId, { state, stateType: 'raw', instrumentId }))
     .rejects.toThrow('no identifiable instrument');
+  expect(api.setRawPluginState).not.toHaveBeenCalled();
+  expect(api.setPluginState).not.toHaveBeenCalled();
+});
+
+it('refuses untagged raw history without writing to a resolved instrument', async () => {
+  const { api, adapter } = fixture([synth]);
+  await expect(adapter.restoreHistorySound?.(trackId, { state, stateType: 'raw' }))
+    .rejects.toThrow('does not identify a compatible instrument');
   expect(api.setRawPluginState).not.toHaveBeenCalled();
   expect(api.setPluginState).not.toHaveBeenCalled();
 });

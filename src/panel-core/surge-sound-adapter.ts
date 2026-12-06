@@ -51,6 +51,25 @@ async function getInstrument(host: PluginHost, trackId: string): Promise<SynthIn
   }
 }
 
+/** Tracktion's wrapped XML stores the VST3 registry UID, derived from the four class-ID words. */
+function matchesLegacyVst3State(state: string, instrumentId: string): boolean {
+  const classId = /^vst3:([0-9a-f]{32})$/.exec(instrumentId)?.[1];
+  if (!classId || typeof DOMParser === 'undefined') return false;
+  let uid = 0;
+  for (let offset = 0; offset < classId.length; offset += 8) {
+    uid = Math.imul(uid, 31) + Number.parseInt(classId.slice(offset, offset + 8), 16);
+  }
+  try {
+    const plugin = new DOMParser().parseFromString(atob(state), 'application/xml').documentElement;
+    const storedUid = plugin.getAttribute('uniqueId');
+    return plugin.tagName === 'PLUGIN' && plugin.getAttribute('type') === 'vst'
+      && !!plugin.getAttribute('state') && storedUid !== null && /^[0-9a-f]{1,8}$/i.test(storedUid)
+      && Number.parseInt(storedUid, 16) === (uid >>> 0);
+  } catch {
+    return false;
+  }
+}
+
 export interface SurgeSoundAdapterOverrides {
   /** Sound-history cap (default 12 — Surge state blobs are large). */
   historyMax?: number;
@@ -62,20 +81,32 @@ export function createSurgeSoundAdapter(
   host: PluginHost,
   overrides: SurgeSoundAdapterOverrides = {},
 ): PanelSoundAdapter {
-  const applySound = async (trackId: string, descriptor: unknown): Promise<void> => {
-    const { state, stateType, instrumentId } = descriptor as SynthSoundDescriptor;
+  const apply = async (trackId: string, descriptor: unknown, fromHistory: boolean): Promise<void> => {
+    const sound = descriptor as SynthSoundDescriptor | null;
+    if (typeof sound?.state !== 'string' || sound.state.length === 0) {
+      throw new Error('The preset does not contain an instrument state.');
+    }
+    const { state, stateType, instrumentId } = sound;
     const inst = await getInstrument(host, trackId);
-    if (!inst) throw new Error('The track has no identifiable instrument for this preset.');
+    if (!inst || (fromHistory && !inst.instrumentId)) {
+      throw new Error('The track has no identifiable instrument for this preset.');
+    }
     if (instrumentId && instrumentId !== inst.instrumentId) {
       throw new Error('This preset was recorded for a different instrument.');
+    }
+    if (fromHistory && !instrumentId
+      && (stateType === 'raw' || !matchesLegacyVst3State(state, inst.instrumentId ?? ''))) {
+      throw new Error('The saved preset does not identify a compatible instrument.');
     }
     // Restore through the setter matching how the sound was captured. Absent
     // stateType ⇒ ValueTree (history recorded before the raw/ValueTree split).
     if (stateType === 'raw') await host.setRawPluginState(trackId, inst.index, state);
     else await host.setPluginState(trackId, inst.index, state);
   };
+  const applySound = (trackId: string, descriptor: unknown): Promise<void> => apply(trackId, descriptor, false);
   return {
     applySound,
+    restoreHistorySound: (trackId, descriptor) => apply(trackId, descriptor, true),
     captureSoundDescriptor: async (trackId: string) => {
       const inst = await getInstrument(host, trackId);
       if (!inst) return null;
