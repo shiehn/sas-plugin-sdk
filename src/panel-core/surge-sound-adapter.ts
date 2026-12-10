@@ -4,7 +4,7 @@
  * synth and bass today.
  *
  * A "sound" is the INSTRUMENT plugin's state: default Surge XT round-trips
- * through the Tracktion ValueTree (get/setPluginState); third-party
+ * through the OE ValueTree (get/setPluginState); third-party
  * instruments (u-he Diva, Serum, …) need their RAW VST3 state
  * (get/setRawPluginState), which the ValueTree wrapper does not faithfully
  * preserve. A core host identifies the instrument independently of chain order.
