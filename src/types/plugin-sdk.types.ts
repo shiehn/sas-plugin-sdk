@@ -3,7 +3,7 @@
  *
  * Complete type system for the generator plugin architecture.
  * Plugins implement GeneratorPlugin and interact with the host via PluginHost.
- * All plugin output flows through TracktionEngine (MIDI or audio clips).
+ * All plugin output flows through OeEngine (MIDI or audio clips).
  */
 
 import type { LLMModelRole } from '../constants/llm-models';
@@ -13,7 +13,7 @@ import type { ComponentType, ReactNode } from 'react';
 // Core Plugin Interface
 // ============================================================================
 
-/** What kind of Tracktion content this plugin creates */
+/** What kind of OE content this plugin creates */
 export type GeneratorType = 'midi' | 'audio' | 'sample' | 'hybrid';
 
 /**
@@ -39,7 +39,7 @@ export interface DrumKit {
  * Used by `host.setTrackInstrumentSampler`.
  *
  * Zones in an InstrumentSampler MUST be disjoint and ordered low to
- * high by rootKey — the engine rejects overlap because Tracktion would
+ * high by rootKey — the engine rejects overlap because OE would
  * otherwise double-trigger every matching sound on each note-on.
  */
 export interface InstrumentZone {
@@ -68,7 +68,7 @@ export interface InstrumentZone {
  *
  * NOTE: This is distinct from `host.setTrackInstrument(trackId, pluginId)`
  * which loads a VST3/AU synth plugin. `setTrackInstrumentSampler` loads
- * the built-in Tracktion sampler with N pre-rendered zones.
+ * the built-in OE sampler with N pre-rendered zones.
  */
 export interface InstrumentSampler {
   /** Display name (e.g. "Bright Warm Pluck"). Used for diagnostics. */
@@ -596,7 +596,7 @@ export interface GeneratorPlugin {
   readonly description: string;
   /** 24x24 icon — data URL, relative path from plugin dir, or undefined */
   readonly icon?: string;
-  /** What kind of Tracktion content this plugin creates */
+  /** What kind of OE content this plugin creates */
   readonly generatorType: GeneratorType;
   /** Minimum host SDK version this plugin requires */
   readonly minHostVersion?: string;
@@ -869,7 +869,7 @@ export interface SamplePackPublicInfo {
   };
 }
 
-/** Scoped API surface that plugins interact with. Plugins NEVER get direct TracktionEngine access. */
+/** Scoped API surface that plugins interact with. Plugins NEVER get direct OeEngine access. */
 export interface PluginHost {
   // --- Track Management (ownership-scoped) ---
 
@@ -1053,7 +1053,7 @@ export interface PluginHost {
   getValidRoles(): readonly string[];
 
   // --- FX Operations (ownership-scoped) ---
-  // Built-in Tracktion FX (the category toggle/preset/dry-wet surface) were
+  // Built-in OE FX (the category toggle/preset/dry-wet surface) were
   // REMOVED in SDK 3.0.0 — the product is 3rd-party-FX-only. Per-track FX go
   // through the external-FX surface (getTrackExternalFx & friends) below.
 
@@ -1228,7 +1228,7 @@ export interface PluginHost {
   /**
    * Apply a Surge XT .fxp preset FILE to a track's instrument, by path.
    *
-   * The host converts the fxp chunk into the Tracktion <PLUGIN> state format
+   * The host converts the fxp chunk into the OE <PLUGIN> state format
    * (surge-state-wrapper) and applies it through the normal setPluginState +
    * persistTrackPresetState path, so the preset becomes the track's durable
    * sound identity. Lets a plugin restore anchors measured offline against
@@ -1253,7 +1253,7 @@ export interface PluginHost {
 
   /**
    * Set a plugin's RAW VST3/AU state — the plugin's own getStateInformation
-   * format, bypassing Tracktion's ValueTree wrapper. Use for third-party
+   * format, bypassing OE's ValueTree wrapper. Use for third-party
    * instruments (u-he Diva, Serum, …) whose patches the ValueTree round-trip
    * does not faithfully preserve. Default Surge XT presets use setPluginState.
    * @since SDK 2.15.0
@@ -1347,7 +1347,7 @@ export interface PluginHost {
    * present) and configure it with a pitched, polyphonic, multi-zone
    * instrument. Each MIDI note triggers the zone whose [minKey,maxKey]
    * range contains it; the zone is played back pitch-shifted relative
-   * to its rootKey. Polyphony is handled by the Tracktion sampler's
+   * to its rootKey. Polyphony is handled by the OE sampler's
    * voice allocator.
    *
    * Used by the instrument-generator plugin to load a pre-rendered
@@ -1992,7 +1992,7 @@ export interface PluginHost {
   /**
    * Resolve the absolute path to a bundled resource directory shipped with
    * the app via `extraResources` (e.g. `'drum-samples'`,
-   * `'tracktion-presets'`). In dev, resolves to
+   * `'synth-presets'`). In dev, resolves to
    * `<projectRoot>/resources/<name>`. In packaged builds, resolves to
    * `<process.resourcesPath>/<name>`.
    *
@@ -2648,7 +2648,7 @@ export interface PluginHost {
    * Lightweight one-shot sample audition through the cue (headphone) output.
    *
    * Plays the file via a dedicated SimpleLoopPlayer instance in the audio
-   * engine — no Tracktion track or clip is created, no BPM matching, no
+   * engine — no OE track or clip is created, no BPM matching, no
    * sync. Calling previewSample again with a different file replaces the
    * current preview cleanly. Independent of loop-b: starting/stopping a
    * preview never affects the performance deck and vice versa.
@@ -2986,7 +2986,7 @@ export interface CreateTrackOptions {
 }
 
 export interface PluginTrackHandle {
-  /** Tracktion engine track ID (stable, GUID-based) */
+  /** OE engine track ID (stable, GUID-based) */
   id: string;
   /** Display name */
   name: string;
@@ -3130,7 +3130,7 @@ export interface SceneAudioTrackSummary {
  * @since SDK 2.14.0
  */
 /**
- * How a synth `state` blob is serialized. `valuetree` is Tracktion's wrapped
+ * How a synth `state` blob is serialized. `valuetree` is OE's wrapped
  * format (default Surge XT presets); `raw` is the plugin's own
  * getStateInformation format (third-party instruments). Absent ⇒ `valuetree`,
  * for backward compatibility with history recorded before SDK 2.15.0.
@@ -3765,7 +3765,7 @@ export interface DeckBoundaryEvent {
   /**
    * Monotonic host-time (nanoseconds) at the audio block in which the
    * loop wrap was detected. Same clock as
-   * `juce::AudioIODeviceCallbackContext::hostTimeNs`. Pair with
+   * `OF::AudioIODeviceCallbackContext::hostTimeNs`. Pair with
    * `markRecordingChunkBoundary(boundaryHostTimeNs)` for sample-perfect
    * take alignment. @since SDK 2.4.0
    */
@@ -3787,7 +3787,7 @@ export interface PluginTransportState {
  * @since SDK 2.21.0
  */
 export interface PluginTrackLevel {
-  /** Tracktion engine track id — matches `PluginTrackHandle.id`. */
+  /** OE engine track id — matches `PluginTrackHandle.id`. */
   trackId: string;
   /** Mono peak in dBFS (max of L/R), floored at -120. */
   peakDb: number;
@@ -4138,7 +4138,7 @@ export type PluginErrorCode =
   | 'TRACK_NOT_FOUND'        // Track ID doesn't exist in engine
   | 'TRACK_LIMIT_EXCEEDED'   // Plugin has too many tracks
   | 'NO_ACTIVE_SCENE'        // No scene selected
-  | 'ENGINE_ERROR'           // Tracktion engine call failed
+  | 'ENGINE_ERROR'           // OE engine call failed
   | 'INVALID_MIDI'           // Malformed MIDI data
   | 'FILE_NOT_FOUND'         // Audio file doesn't exist
   | 'INVALID_FORMAT'         // Unsupported audio format
@@ -4251,7 +4251,7 @@ export interface PluginCapabilities {
 
 /**
  * Audio input device exposed by the audio engine. The `deviceId` is the
- * stable identifier returned by JUCE's AudioDeviceManager and accepted as
+ * stable identifier returned by OF's AudioDeviceManager and accepted as
  * the device argument to `startTrackRecording`.
  * @since SDK 2.1.0
  */

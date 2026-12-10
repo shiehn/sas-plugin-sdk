@@ -73,7 +73,7 @@ export interface TrackDrawerProps {
   fxDisabled?: boolean;
   /**
    * 3rd-party FX section — the whole FX tab (@since SDK 3.0.0; built-in
-   * Tracktion FX were removed). Pass the panel's host and the section manages
+   * OE FX were removed). Pass the panel's host and the section manages
    * its own state (TrackExternalFxSection). The tab appears only when the
    * host implements the surface, so panels can pass this unconditionally.
    */

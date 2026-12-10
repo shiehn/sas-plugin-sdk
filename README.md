@@ -400,7 +400,7 @@ Versioned sample packs (drums, instruments, the loop/sample library) install on 
 ### Plugin State *(raw state since SDK 2.15.0; apply verdict since 3.22.0)*
 | Method | Description |
 |--------|-------------|
-| `setPluginState/getPluginState` | A plugin's state through Tracktion's ValueTree (Surge XT) |
+| `setPluginState/getPluginState` | A plugin's state through the previous engine's ValueTree wrapper (Surge XT) |
 | `setRawPluginState/getRawPluginState` | A third-party plugin's own raw state (Kontakt, Diva, Serum…); a write only acknowledges receipt |
 | `awaitStateApplied?(trackId, { pluginIndex?, timeoutMs? })` | *(optional, since 3.22.0)* Did the plugin actually load the last state it was given? `verified`, `not_applied` (`STATE_NOT_APPLIED`), `timeout` (default 45 s) or `unsupported`; the engine decides ~20 s after the write. Feature-detect it |
 
