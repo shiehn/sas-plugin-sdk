@@ -16,7 +16,7 @@ import { useTrackMeter, type TrackLevelsHandle } from '../hooks/useTrackLevels';
 export interface TrackMeterStripProps {
   /** Shared meter handle from `useTrackLevels(host, isPlaying)`. */
   levels: TrackLevelsHandle;
-  /** Tracktion engine track id (matches `PluginTrackHandle.id`). */
+  /** OE engine track id (matches `PluginTrackHandle.id`). */
   trackId: string;
   /** Round the bottom corners (false when a drawer welds on below). Default true. */
   roundBottom?: boolean;

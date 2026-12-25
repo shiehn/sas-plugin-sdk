@@ -599,7 +599,7 @@ imposed.
   the six Surge XT panels ever enable it (`features.instrumentPicker`); drum and
   instrument omit `onSelect` and never grow the tab.
 
-## 3.0.0 — Built-in Tracktion FX removed (BREAKING)
+## 3.0.0 — The previous engine's built-in FX removed (BREAKING)
 
 The product is 3rd-party-FX-only: the six built-in FX categories
 (eq/compressor/chorus/phaser/delay/reverb) — their sliders, presets and host
